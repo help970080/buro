@@ -64,9 +64,24 @@ const MOFFIN_BASE = MOFFIN_ENV === 'produccion'
 const MOFFIN_PRODUCTO = process.env.MOFFIN_PRODUCTO || '';
 
 /* ---------- Postgres ---------- */
+// PG_INTERNO=1 (en Render): usa la dirección interna de la base (red privada, sin cobro de
+// ancho de banda y sin SSL). Para volver a la externa basta con borrar la variable.
+function _urlPg() {
+  let url = process.env.DATABASE_URL;
+  if (process.env.PG_INTERNO === '1') {
+    try {
+      const u = new URL(url);
+      const m = u.hostname.match(/^(dpg-[a-z0-9]+-a)\.[a-z0-9-]+-postgres\.render\.com$/i);
+      if (m) { u.hostname = m[1]; url = u.toString(); console.log('✓ Postgres por red interna de Render'); }
+    } catch (_) {}
+  }
+  return url;
+}
+const _PG_URL = _urlPg();
+let _pgHost = ''; try { _pgHost = new URL(_PG_URL).hostname; } catch (_) {}
 const pool = new Pool({
-  connectionString: process.env.DATABASE_URL,
-  ssl: { rejectUnauthorized: false },
+  connectionString: _PG_URL,
+  ssl: (_pgHost && !_pgHost.includes('.')) ? false : { rejectUnauthorized: false },
   keepAlive: true,
   max: 6,
   idleTimeoutMillis: 30000
